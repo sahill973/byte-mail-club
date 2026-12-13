@@ -16,7 +16,11 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+          <Route path="/our-story" element={<Index />} />
+          <Route path="/this-months-mail" element={<Index />} />
+          <Route path="/missed-a-letter" element={<Index />} />
+          <Route path="/help-desk" element={<Index />} />
+          <Route path="/admin/*" element={<Index />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
