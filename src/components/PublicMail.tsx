@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ArrowRight, Stamp } from "lucide-react";
 import { MailShowcase } from "@/components/MailShowcase";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,18 +26,11 @@ const plans = [
 const date = (iso: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(new Date(iso));
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN")}`;
 
-type Quote = {
-  startingEdition: { id: string; name: string; dispatchAt: string };
-  firstDispatchAt: string;
-  planMonths: number;
-  amountPaise: number;
-};
-
 export function MonthlyMail() {
+  const navigate = useNavigate();
   const [edition, setEdition] = useState<Edition | null>(null);
   const [loading, setLoading] = useState(true);
   const [months, setMonths] = useState(1);
-  const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -53,11 +47,10 @@ export function MonthlyMail() {
   async function prepareQuote() {
     setBusy(true);
     setError("");
-    setQuote(null);
     const { data, error } = await supabase.functions.invoke("purchase-quote", { body: { months } });
     if (error) setError(error.message);
     else if (data?.error) setError(data.error);
-    else setQuote(data as Quote);
+    else navigate("/checkout", { state: { months } });
     setBusy(false);
   }
 
@@ -87,7 +80,7 @@ export function MonthlyMail() {
         </>}
         <div className="plan-picker">
           <label htmlFor="mail-plan">PREPAID SUBSCRIPTION</label>
-          <select id="mail-plan" value={months} onChange={e => { setMonths(Number(e.target.value)); setQuote(null); }}>
+          <select id="mail-plan" value={months} onChange={e => setMonths(Number(e.target.value))}>
             {plans.map(plan => <option key={plan.months} value={plan.months}>{plan.months} month{plan.months > 1 ? "s" : ""} · {rupees(plan.price)}</option>)}
           </select>
           <button className="button-primary" onClick={prepareQuote} disabled={busy || loading}>
@@ -96,12 +89,6 @@ export function MonthlyMail() {
           <small>Prepaid once. No auto-renewal. No payment is collected here.</small>
         </div>
         {error && <p className="quote-error">{error}</p>}
-        {quote && <div className="quote-result">
-          <span className="eyebrow">YOUR SUBSCRIPTION QUOTE</span>
-          <b>Starts with {quote.startingEdition.name}</b>
-          <p>Your first mail is scheduled for dispatch on <strong>{date(quote.firstDispatchAt)}</strong>.</p>
-          <span>{quote.planMonths} editions · {rupees(quote.amountPaise)} total · no automatic renewal</span>
-        </div>}
       </div>
     </div>
     <section className="inside-teaser">
