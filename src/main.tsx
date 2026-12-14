@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./globals.css";
 import "./product-photos.css";
+import "./mail-showcase.css";
 import "./admin.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
