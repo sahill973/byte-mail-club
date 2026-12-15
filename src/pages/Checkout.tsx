@@ -8,6 +8,8 @@ type Quote = { planMonths:number; amountPaise:number; startingEdition:{id:string
 const formatDate = (value:string) => new Intl.DateTimeFormat("en-IN", { dateStyle:"long", timeZone:"Asia/Kolkata" }).format(new Date(value));
 const money = (value:number) => `₹${(value / 100).toLocaleString("en-IN")}`;
 
+const RAZORPAY_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
+
 export default function Checkout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -17,6 +19,12 @@ export default function Checkout() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [accepted, setAccepted] = useState(false);
+  const [isPaymentProcessing, setIsPaymentProcessing] = useState(false);
+  const [razorpayLoaded, setRazorpayLoaded] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+
+  // Form data state (held until payment succeeds)
+  const [formData, setFormData] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -30,6 +38,19 @@ export default function Checkout() {
     return () => { active = false; };
   }, [months]);
 
+  // Load Razorpay SDK
+  useEffect(() => {
+    const script = document.createElement("script");
+    script.src = RAZORPAY_SCRIPT_URL;
+    script.async = true;
+    script.onload = () => setRazorpayLoaded(true);
+    script.onerror = () => setPaymentError("Failed to load payment gateway. Please try again.");
+    document.head.appendChild(script);
+    return () => {
+      document.head.removeChild(script);
+    };
+  }, []);
+
   async function refreshQuote() {
     setLoading(true);
     setError("");
@@ -42,6 +63,182 @@ export default function Checkout() {
 
   function keepOnPage(event: FormEvent) {
     event.preventDefault();
+  }
+
+  function getFormData(): Record<string, string> {
+    const form = document.querySelector(".address-form");
+    if (!form) return {};
+    const data: Record<string, string> = {};
+    const inputs = form.querySelectorAll("input[name]");
+    inputs.forEach((input) => {
+      const el = input as HTMLInputElement;
+      data[el.name] = el.value;
+    });
+    return data;
+  }
+
+  async function handlePayNow() {
+    if (!accepted) {
+      setPaymentError("Please acknowledge the cancellation and refund policy before proceeding.");
+      return;
+    }
+
+    const data = getFormData();
+    const requiredFields = ["name", "mobile", "email", "house_flat", "building_street", "area", "city", "state", "pin_code"];
+    for (const field of requiredFields) {
+      if (!data[field]?.trim()) {
+        setPaymentError("Please fill in all required fields.");
+        return;
+      }
+    }
+
+    if (!quote) {
+      setPaymentError("Quote not available. Please refresh and try again.");
+      return;
+    }
+
+    if (!razorpayLoaded) {
+      setPaymentError("Payment gateway is still loading. Please wait a moment.");
+      return;
+    }
+
+    setIsPaymentProcessing(true);
+    setPaymentError("");
+
+    try {
+      // Step 1: Create Razorpay order via the webhook edge function
+      const { data: orderData, error: orderError } = await supabase.functions.invoke("payment-webhook", {
+        body: {
+          action: "create_order",
+          amount: quote.amountPaise,
+          planMonths: quote.planMonths,
+          customerDetails: {
+            customer_name: data.name,
+            mobile_number: data.mobile,
+            email: data.email,
+            house_flat: data.house_flat,
+            building_street: data.building_street,
+            area: data.area,
+            city: data.city,
+            state: data.state,
+            pin_code: data.pin_code,
+          },
+          startEditionId: quote.startingEdition.id,
+        },
+      });
+
+      if (orderError) {
+        setPaymentError("Failed to create payment order. Please try again.");
+        setIsPaymentProcessing(false);
+        return;
+      }
+
+      const razorpayOrderId = orderData?.order_id;
+      if (!razorpayOrderId) {
+        setPaymentError("Invalid response from payment gateway.");
+        setIsPaymentProcessing(false);
+        return;
+      }
+
+      // Step 2: Open Razorpay Checkout
+      const options: any = {
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "",
+        amount: quote.amountPaise,
+        currency: "INR",
+        name: "Byte Mail Club",
+        description: `${quote.planMonths} month prepaid subscription`,
+        order_id: razorpayOrderId,
+        handler: async (response: any) => {
+          try {
+            // Step 3: Send payment details to webhook for verification
+            const { data: verifyData, error: verifyError } = await supabase.functions.invoke("payment-webhook", {
+              body: {
+                action: "verify_payment",
+                paymentId: response.razorpay_payment_id,
+                orderId: response.razorpay_order_id,
+                signature: response.razorpay_signature,
+                customerDetails: {
+                  customer_name: data.name,
+                  mobile_number: data.mobile,
+                  email: data.email,
+                  house_flat: data.house_flat,
+                  building_street: data.building_street,
+                  area: data.area,
+                  city: data.city,
+                  state: data.state,
+                  pin_code: data.pin_code,
+                },
+                planMonths: quote.planMonths,
+                startEditionId: quote.startingEdition.id,
+                amount: quote.amountPaise,
+              },
+            });
+
+            if (verifyError) {
+              setPaymentError("Payment verification failed. Please contact support.");
+              setIsPaymentProcessing(false);
+              return;
+            }
+
+            if (verifyData?.status === "already_processed") {
+              navigate("/confirmation", {
+                state: {
+                  orderNumber: verifyData?.order_number,
+                  planMonths: quote.planMonths,
+                  amount: quote.amountPaise,
+                  startingEdition: quote.startingEdition,
+                  firstDispatchAt: quote.firstDispatchAt,
+                },
+              });
+              return;
+            }
+
+            if (verifyData?.status === "success") {
+              navigate("/confirmation", {
+                state: {
+                  orderNumber: verifyData?.order_number,
+                  planMonths: quote.planMonths,
+                  amount: quote.amountPaise,
+                  startingEdition: quote.startingEdition,
+                  firstDispatchAt: quote.firstDispatchAt,
+                },
+              });
+              return;
+            }
+
+            setPaymentError("Payment verification failed. Please contact support.");
+            setIsPaymentProcessing(false);
+          } catch (err) {
+            setPaymentError("An unexpected error occurred during verification.");
+            setIsPaymentProcessing(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setIsPaymentProcessing(false);
+            setPaymentError("Payment was cancelled. No order was created.");
+          },
+        },
+        notes: {
+          customer_name: data.name,
+          mobile_number: data.mobile,
+          email: data.email,
+          plan_months: String(quote.planMonths),
+          start_edition_id: quote.startingEdition.id,
+        },
+        theme: {
+          color: "#702b3f",
+        },
+      };
+
+      const razorpay = new (window as any).Razorpay(options);
+      razorpay.open();
+    } catch (err) {
+      setPaymentError("Failed to initiate payment. Please try again.");
+      setIsPaymentProcessing(false);
+    } finally {
+      setIsPaymentProcessing(false);
+    }
   }
 
   return <main className="checkout-page">
@@ -67,8 +264,11 @@ export default function Checkout() {
             <label className="checkout-field">PIN CODE<input name="pin_code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="postal-code" placeholder="6-digit PIN code" required/></label>
             <div className="checkout-policy full"><Stamp size={19}/><p>Orders cannot be cancelled after successful payment. Refunds are not offered. For exceptional concerns, contact us by email or Instagram; the final decision rests with the owner.</p></div>
             <label className="policy-check full"><input type="checkbox" checked={accepted} onChange={event=>setAccepted(event.target.checked)}/><span>I have read and acknowledge the cancellation and refund policy above.</span></label>
-            <button type="button" className="button-primary checkout-pay" disabled>Payment will be enabled after Razorpay integration <ArrowRight size={16}/></button>
-            <p className="checkout-not-sent"><Mail size={14}/> This review checkout does not submit or save your address details.</p>
+            {paymentError && <p className="checkout-not-sent" style={{ color: "#8b3f39", marginTop: "10px", textAlign: "center" }}>{paymentError}</p>}
+            <button type="button" className={`button-primary checkout-pay ${isPaymentProcessing ? "opacity-50 cursor-not-allowed" : ""}`} onClick={handlePayNow} disabled={isPaymentProcessing}>
+              {isPaymentProcessing ? "Processing payment…" : `Pay ${money(quote?.amountPaise || 0)} via Razorpay <ArrowRight size={16}/>`}
+            </button>
+            <p className="checkout-not-sent"><Mail size={14}/> Your address details are held securely and only saved after payment is verified.</p>
           </form>
         </section>
         <aside className="checkout-summary">
