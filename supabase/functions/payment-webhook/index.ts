@@ -164,7 +164,7 @@ async function handleVerifyPayment(body: any, supabase: any) {
   }
 
   // Generate order number
-  const orderNumber = `BMC-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  const orderNumber = `PMC-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
   // Create order record
   const { data: orderData, error: orderError } = await supabase
@@ -240,7 +240,7 @@ async function handlePaymentCaptured(supabase: any, payload: any) {
     return;
   }
 
-  const orderNumber = `BMC-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  const orderNumber = `PMC-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
   const { data: orderData, error: orderError } = await supabase
     .from("orders")

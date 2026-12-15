@@ -145,7 +145,7 @@ export default function Checkout() {
         key: import.meta.env.VITE_RAZORPAY_KEY_ID || "",
         amount: quote.amountPaise,
         currency: "INR",
-        name: "Byte Mail Club",
+        name: "Psych Mail Club",
         description: `${quote.planMonths} month prepaid subscription`,
         order_id: razorpayOrderId,
         handler: async (response: any) => {
@@ -243,7 +243,7 @@ export default function Checkout() {
 
   return <main className="checkout-page">
     <header className="checkout-header">
-      <Link to="/" className="checkout-brand"><img src="/byte-mail-postmark-logo.jpeg" alt=""/><span>BYTE MAIL CLUB<small>THE POST OFFICE</small></span></Link>
+      <Link to="/" className="checkout-brand"><img src="/psych-mail-postmark-logo.jpeg" alt=""/><span>PSYCH MAIL CLUB<small>THE POST OFFICE</small></span></Link>
       <span className="checkout-secure"><ShieldCheck size={15}/> CHECKOUT PREVIEW</span>
     </header>
     <div className="checkout-wrap">
@@ -272,7 +272,7 @@ export default function Checkout() {
           </form>
         </section>
         <aside className="checkout-summary">
-          <div className="summary-top"><span className="eyebrow">YOUR BYTE MAIL PLAN</span><span className="summary-stamp"><PackageCheck size={17}/></span></div>
+          <div className="summary-top"><span className="eyebrow">YOUR PSYCH MAIL PLAN</span><span className="summary-stamp"><PackageCheck size={17}/></span></div>
           {loading ? <p className="summary-loading">Refreshing your quote…</p> : quote ? <>
             <div className="summary-edition"><span>STARTING EDITION</span><h2>{quote.startingEdition.name}</h2><p>First mail dispatched on<br/><strong>{formatDate(quote.firstDispatchAt)}</strong></p></div>
             <div className="summary-line"><span>{quote.planMonths} prepaid edition{quote.planMonths > 1 ? "s" : ""}</span><b>{money(quote.amountPaise)}</b></div>
@@ -285,6 +285,6 @@ export default function Checkout() {
         </aside>
       </div>
     </div>
-    <footer className="checkout-footer"><span>BYTE MAIL CLUB · THOUGHTFULLY SENT FROM INDIA</span><Link to="/help-desk">Questions? Visit the Help Desk</Link></footer>
+    <footer className="checkout-footer"><span>PSYCH MAIL CLUB · THOUGHTFULLY SENT FROM INDIA</span><Link to="/help-desk">Questions? Visit the Help Desk</Link></footer>
   </main>;
 }

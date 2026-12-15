@@ -15,7 +15,7 @@ export default function Confirmation() {
     firstDispatchAt?: string;
   } | undefined;
 
-  const orderNumber = state?.orderNumber || "BMC-000000";
+  const orderNumber = state?.orderNumber || "PMC-000000";
   const planMonths = state?.planMonths || 1;
   const amount = state?.amount || 0;
   const startingEdition = state?.startingEdition || { id: "", name: "Current Edition", dispatchAt: new Date().toISOString() };
@@ -23,13 +23,13 @@ export default function Confirmation() {
 
   return <main className="confirmation-page">
     <header className="confirmation-header">
-      <Link to="/" className="confirmation-brand"><img src="/byte-mail-postmark-logo.jpeg" alt=""/><span>BYTE MAIL CLUB<small>THE POST OFFICE</small></span></Link>
+      <Link to="/" className="confirmation-brand"><img src="/psych-mail-postmark-logo.jpeg" alt=""/><span>PSYCH MAIL CLUB<small>THE POST OFFICE</small></span></Link>
     </header>
     <div className="confirmation-wrap">
       <Link to="/" className="confirmation-back"><ArrowLeft size={15}/> Back to The Post Office</Link>
       <div className="confirmation-title">
         <p className="eyebrow">YOUR ORDER IS CONFIRMED</p>
-        <h1>Thank you<br/><em>for choosing Byte Mail.</em></h1>
+        <h1>Thank you<br/><em>for choosing Psych Mail.</em></h1>
         <p>Your prepaid subscription has been activated. Your first letter is on its way.</p>
       </div>
       <div className="confirmation-layout">
@@ -52,6 +52,6 @@ export default function Confirmation() {
         </section>
       </div>
     </div>
-    <footer className="confirmation-footer"><span>BYTE MAIL CLUB · THOUGHTFULLY SENT FROM INDIA</span></footer>
+    <footer className="confirmation-footer"><span>PSYCH MAIL CLUB · THOUGHTFULLY SENT FROM INDIA</span></footer>
   </main>;
 }

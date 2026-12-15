@@ -65,7 +65,7 @@ export function MonthlyMail() {
       <div className="live-edition-photo">
         {edition?.photo_urls?.[0]
           ? <img src={edition.photo_urls[0]} alt={edition.name}/>
-          : <div className="live-photo-fallback"><span><Stamp/> BYTE MAIL CLUB</span></div>}
+          : <div className="live-photo-fallback"><span><Stamp/> PSYCH MAIL CLUB</span></div>}
       </div>
       <div className="mail-card">
         <p className="eyebrow">THIS MONTH’S LETTER</p>
@@ -110,7 +110,7 @@ export function PreviousEditions() {
     {loading ? <p className="empty-state">Loading the archive…</p> : editions.length ? <div className="archive-grid">
       {editions.map((edition, index) => <article className="archive-card" key={edition.id}>
         <div className={`archive-photo archive-real-photo tone-${index % 3}`}>
-          {edition.photo_urls?.[0] ? <img src={edition.photo_urls[0]} alt={edition.name}/> : <span>BYTE MAIL CLUB · PAST EDITION</span>}
+          {edition.photo_urls?.[0] ? <img src={edition.photo_urls[0]} alt={edition.name}/> : <span>PSYCH MAIL CLUB · PAST EDITION</span>}
           <span className="archive-label">PAST EDITION</span>
         </div>
         <div className="archive-info">
