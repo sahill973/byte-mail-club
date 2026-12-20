@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { ArrowLeft, BookOpen, Box, FileText, LogOut, Mail, PackageCheck, Plus, Save, ShieldCheck, Upload, Users } from "lucide-react";
 
@@ -12,7 +13,7 @@ const toLocalInput=(value:string)=>{const date=new Date(value);date.setMinutes(d
 const blankEdition:Omit<Edition,"id">={name:"",theme:"",description:"",photo_urls:[],opens_at:"",closes_at:"",dispatch_at:"",published:false,is_previous:false,availability:"unavailable"};
 
 export default function Admin(){
- const [session,setSession]=useState<any>(null); const [checking,setChecking]=useState(true); const [authorized,setAuthorized]=useState(false); const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false); const [tab,setTab]=useState("overview");
+ const [session,setSession]=useState<Session | null>(null); const [checking,setChecking]=useState(true); const [authorized,setAuthorized]=useState(false); const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false); const [tab,setTab]=useState("overview");
  const [editions,setEditions]=useState<Edition[]>([]); const [orders,setOrders]=useState<Order[]>([]); const [subscriptions,setSubscriptions]=useState<Subscription[]>([]); const [content,setContent]=useState<ContentRow[]>([]); const [selectedOrder,setSelectedOrder]=useState<Order|null>(null); const [editing,setEditing]=useState<Edition|null>(null); const [showEditionForm,setShowEditionForm]=useState(false); const [form,setForm]=useState({...blankEdition}); const [photoFile,setPhotoFile]=useState<File|null>(null); const [contentText,setContentText]=useState("{}"); const [contentSection,setContentSection]=useState("home"); const [notice,setNotice]=useState("");
  const checkAdmin=useCallback(async (userId:string)=>{const {data,error}=await supabase.from("admin_users").select("user_id").eq("user_id",userId).maybeSingle();if(error)throw error;return Boolean(data)},[]);
  useEffect(()=>{let alive=true;supabase.auth.getSession().then(async({data})=>{if(!alive)return;setSession(data.session);if(data.session){try{setAuthorized(await checkAdmin(data.session.user.id))}catch{setAuthorized(false)}}setChecking(false)});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>{setSession(next);if(!next){setAuthorized(false);setChecking(false)}else{queueMicrotask(async()=>{try{setAuthorized(await checkAdmin(next.user.id))}catch{setAuthorized(false)}setChecking(false)})}});return()=>{alive=false;subscription.unsubscribe()}},[checkAdmin]);
