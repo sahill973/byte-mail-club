@@ -11,6 +11,7 @@ export function useSiteContent<T extends Record<string, unknown>>(section: strin
       }
     });
     return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fallback is an inline object; including it would refetch every render
   }, [section]);
   return content;
 }

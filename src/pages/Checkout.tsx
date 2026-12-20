@@ -3,6 +3,12 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Mail, PackageCheck, ShieldCheck, Stamp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
+interface RazorpayResponse {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}
+
 const planPrices: Record<number, number> = { 1: 24900, 3: 69900, 6: 134900, 12: 249900 };
 type Quote = { planMonths:number; amountPaise:number; startingEdition:{id:string;name:string;dispatchAt:string}; firstDispatchAt:string };
 const formatDate = (value:string) => new Intl.DateTimeFormat("en-IN", { dateStyle:"long", timeZone:"Asia/Kolkata" }).format(new Date(value));
@@ -141,14 +147,14 @@ export default function Checkout() {
       }
 
       // Step 2: Open Razorpay Checkout
-      const options: any = {
+      const options: Record<string, unknown> = {
         key: import.meta.env.VITE_RAZORPAY_KEY_ID || "",
         amount: quote.amountPaise,
         currency: "INR",
         name: "Psych Mail Club",
         description: `${quote.planMonths} month prepaid subscription`,
         order_id: razorpayOrderId,
-        handler: async (response: any) => {
+        handler: async (response: RazorpayResponse) => {
           try {
             // Step 3: Send payment details to webhook for verification
             const { data: verifyData, error: verifyError } = await supabase.functions.invoke("payment-webhook", {
@@ -231,7 +237,7 @@ export default function Checkout() {
         },
       };
 
-      const razorpay = new (window as any).Razorpay(options);
+      const razorpay = new (window as unknown as { Razorpay: new (o: Record<string, unknown>) => { open: () => void } }).Razorpay(options);
       razorpay.open();
     } catch (err) {
       setPaymentError("Failed to initiate payment. Please try again.");
