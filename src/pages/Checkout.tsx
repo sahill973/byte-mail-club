@@ -9,6 +9,8 @@ interface RazorpayResponse {
   razorpay_signature: string;
 }
 
+type RazorpayConstructor = new (options: object) => { open: () => void; on: (name: string, cb: (event: { error: { description: string } }) => void) => void };
+
 const planPrices: Record<number, number> = { 1: 24900, 3: 69900, 6: 134900, 12: 249900 };
 type Quote = { planMonths:number; amountPaise:number; startingEdition:{id:string;name:string;dispatchAt:string}; firstDispatchAt:string };
 const formatDate = (value:string) => new Intl.DateTimeFormat("en-IN", { dateStyle:"long", timeZone:"Asia/Kolkata" }).format(new Date(value));
@@ -98,6 +100,8 @@ export default function Checkout() {
       }
     }
 
+    if (!document.querySelector<HTMLFormElement>(".address-form")?.reportValidity()) return;
+
     if (!quote) {
       setPaymentError("Quote not available. Please refresh and try again.");
       return;
@@ -112,137 +116,47 @@ export default function Checkout() {
     setPaymentError("");
 
     try {
-      // Step 1: Create Razorpay order via the webhook edge function
-      const { data: orderData, error: orderError } = await supabase.functions.invoke("payment-webhook", {
-        body: {
-          action: "create_order",
-          amount: quote.amountPaise,
-          planMonths: quote.planMonths,
-          customerDetails: {
-            customer_name: data.name,
-            mobile_number: data.mobile,
-            email: data.email,
-            house_flat: data.house_flat,
-            building_street: data.building_street,
-            area: data.area,
-            city: data.city,
-            state: data.state,
-            pin_code: data.pin_code,
-          },
-          startEditionId: quote.startingEdition.id,
+      const post = async (name: string, body: object) => {
+        const res = await fetch(`/.netlify/functions/${name}`, { method: "POST", body: JSON.stringify(body) });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error);
+        return json;
+      };
+      const order = await post("create-order", {
+        planId: quote.planMonths,
+        notes: {
+          customer_name: data.name, mobile_number: data.mobile, email: data.email,
+          house_flat: data.house_flat, building_street: data.building_street, area: data.area,
+          city: data.city, state: data.state, pin_code: data.pin_code,
+          start_edition_id: quote.startingEdition.id,
         },
       });
 
-      if (orderError) {
-        setPaymentError("Failed to create payment order. Please try again.");
-        setIsPaymentProcessing(false);
-        return;
-      }
-
-      const razorpayOrderId = orderData?.order_id;
-      if (!razorpayOrderId) {
-        setPaymentError("Invalid response from payment gateway.");
-        setIsPaymentProcessing(false);
-        return;
-      }
-
-      // Step 2: Open Razorpay Checkout
-      const options: Record<string, unknown> = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "",
-        amount: quote.amountPaise,
-        currency: "INR",
+      const razorpay = new (window as unknown as { Razorpay: RazorpayConstructor }).Razorpay({
+        key: order.key_id,
+        order_id: order.order_id,
+        amount: order.amount,
+        currency: order.currency,
         name: "Psych Mail Club",
         description: `${quote.planMonths} month prepaid subscription`,
-        order_id: razorpayOrderId,
+        prefill: { name: data.name, email: data.email, contact: data.mobile },
+        theme: { color: "#702b3f" },
         handler: async (response: RazorpayResponse) => {
           try {
-            // Step 3: Send payment details to webhook for verification
-            const { data: verifyData, error: verifyError } = await supabase.functions.invoke("payment-webhook", {
-              body: {
-                action: "verify_payment",
-                paymentId: response.razorpay_payment_id,
-                orderId: response.razorpay_order_id,
-                signature: response.razorpay_signature,
-                customerDetails: {
-                  customer_name: data.name,
-                  mobile_number: data.mobile,
-                  email: data.email,
-                  house_flat: data.house_flat,
-                  building_street: data.building_street,
-                  area: data.area,
-                  city: data.city,
-                  state: data.state,
-                  pin_code: data.pin_code,
-                },
-                planMonths: quote.planMonths,
-                startEditionId: quote.startingEdition.id,
-                amount: quote.amountPaise,
-              },
+            await post("verify-payment", response);
+            navigate("/confirmation", {
+              state: { orderNumber: response.razorpay_order_id, planMonths: quote.planMonths, amount: order.amount, startingEdition: quote.startingEdition, firstDispatchAt: quote.firstDispatchAt },
             });
-
-            if (verifyError) {
-              setPaymentError("Payment verification failed. Please contact support.");
-              setIsPaymentProcessing(false);
-              return;
-            }
-
-            if (verifyData?.status === "already_processed") {
-              navigate("/confirmation", {
-                state: {
-                  orderNumber: verifyData?.order_number,
-                  planMonths: quote.planMonths,
-                  amount: quote.amountPaise,
-                  startingEdition: quote.startingEdition,
-                  firstDispatchAt: quote.firstDispatchAt,
-                },
-              });
-              return;
-            }
-
-            if (verifyData?.status === "success") {
-              navigate("/confirmation", {
-                state: {
-                  orderNumber: verifyData?.order_number,
-                  planMonths: quote.planMonths,
-                  amount: quote.amountPaise,
-                  startingEdition: quote.startingEdition,
-                  firstDispatchAt: quote.firstDispatchAt,
-                },
-              });
-              return;
-            }
-
-            setPaymentError("Payment verification failed. Please contact support.");
-            setIsPaymentProcessing(false);
-          } catch (err) {
-            setPaymentError("An unexpected error occurred during verification.");
-            setIsPaymentProcessing(false);
+          } catch {
+            setPaymentError(`We couldn’t verify your payment. Don’t pay again; contact support with ID ${response.razorpay_payment_id}.`);
           }
         },
-        modal: {
-          ondismiss: () => {
-            setIsPaymentProcessing(false);
-            setPaymentError("Payment was cancelled. No order was created.");
-          },
-        },
-        notes: {
-          customer_name: data.name,
-          mobile_number: data.mobile,
-          email: data.email,
-          plan_months: String(quote.planMonths),
-          start_edition_id: quote.startingEdition.id,
-        },
-        theme: {
-          color: "#702b3f",
-        },
-      };
-
-      const razorpay = new (window as unknown as { Razorpay: new (o: Record<string, unknown>) => { open: () => void } }).Razorpay(options);
+        modal: { ondismiss: () => { setIsPaymentProcessing(false); setPaymentError((current) => current || "Payment window closed."); } },
+      });
+      razorpay.on("payment.failed", (event) => setPaymentError(event.error.description));
       razorpay.open();
-    } catch (err) {
-      setPaymentError("Failed to initiate payment. Please try again.");
-      setIsPaymentProcessing(false);
-    } finally {
+    } catch {
+      setPaymentError("Failed to start payment. Please try again.");
       setIsPaymentProcessing(false);
     }
   }
@@ -250,7 +164,7 @@ export default function Checkout() {
   return <main className="checkout-page">
     <header className="checkout-header">
       <Link to="/" className="checkout-brand"><img src="/psych-mail-postmark-logo.jpeg" alt=""/><span>PSYCH MAIL CLUB<small>THE POST OFFICE</small></span></Link>
-      <span className="checkout-secure"><ShieldCheck size={15}/> CHECKOUT PREVIEW</span>
+      <span className="checkout-secure"><ShieldCheck size={15}/> SECURE CHECKOUT</span>
     </header>
     <div className="checkout-wrap">
       <Link to="/this-months-mail" className="checkout-back"><ArrowLeft size={15}/> Back to This Month’s Mail</Link>
