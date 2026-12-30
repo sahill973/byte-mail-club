@@ -31,7 +31,6 @@ export function MonthlyMail() {
   const [edition, setEdition] = useState<Edition | null>(null);
   const [loading, setLoading] = useState(true);
   const [months, setMonths] = useState(1);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -43,16 +42,6 @@ export function MonthlyMail() {
         setLoading(false);
       });
   }, []);
-
-  async function prepareQuote() {
-    setBusy(true);
-    setError("");
-    const { data, error } = await supabase.functions.invoke("purchase-quote", { body: { months } });
-    if (error) setError(error.message);
-    else if (data?.error) setError(data.error);
-    else navigate("/checkout", { state: { months } });
-    setBusy(false);
-  }
 
   return <>
     <div className="inner-heading centered">
@@ -83,10 +72,10 @@ export function MonthlyMail() {
           <select id="mail-plan" value={months} onChange={e => setMonths(Number(e.target.value))}>
             {plans.map(plan => <option key={plan.months} value={plan.months}>{plan.months} month{plan.months > 1 ? "s" : ""} · {rupees(plan.price)}</option>)}
           </select>
-          <button className="button-primary" onClick={prepareQuote} disabled={busy || loading}>
-            {busy ? "Preparing quote…" : "Check starting edition & dispatch"}<ArrowRight size={16}/>
+          <button className="button-primary" onClick={() => navigate("/checkout", { state: { months } })}>
+            Order this plan<ArrowRight size={16}/>
           </button>
-          <small>Prepaid once. No auto-renewal. No payment is collected here.</small>
+          <small>Prepaid once. No auto-renewal. You pay through our order form.</small>
         </div>
         {error && <p className="quote-error">{error}</p>}
       </div>
