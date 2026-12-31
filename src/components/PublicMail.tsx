@@ -31,14 +31,13 @@ export function MonthlyMail() {
   const [edition, setEdition] = useState<Edition | null>(null);
   const [loading, setLoading] = useState(true);
   const [months, setMonths] = useState(1);
-  const [error, setError] = useState("");
+  
 
   useEffect(() => {
     supabase.from("editions").select("*").eq("published", true).eq("is_previous", false)
       .order("opens_at", { ascending: false }).limit(1).maybeSingle()
-      .then(({ data, error }) => {
-        if (error) setError("Edition details are temporarily unavailable.");
-        else setEdition(data);
+      .then(({ data }) => {
+        setEdition(data);
         setLoading(false);
       });
   }, []);
@@ -54,7 +53,7 @@ export function MonthlyMail() {
       <div className="live-edition-photo">
         {edition?.photo_urls?.[0]
           ? <img src={edition.photo_urls[0]} alt={edition.name}/>
-          : <div className="live-photo-fallback"><span><Stamp/> PSYCH MAIL CLUB</span></div>}
+          : <img src="/mail-flatlay.jpeg" alt="A monthly mail set: letter, activity sheets, art card, calendar, tea and a pen"/>}
       </div>
       <div className="mail-card">
         <p className="eyebrow">THIS MONTH’S LETTER</p>
@@ -77,7 +76,7 @@ export function MonthlyMail() {
           </button>
           <small>Prepaid once. No auto-renewal. You pay through our order form.</small>
         </div>
-        {error && <p className="quote-error">{error}</p>}
+        
       </div>
     </div>
     <section className="inside-teaser">
